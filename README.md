@@ -16,6 +16,24 @@ No model input or Python extension compiler is required. The Cargo
 workspace has no external crate dependencies.
 
 ```sh
+python verify.py
+```
+
+This runs the packaging tests, builds and tests each native profile, then
+installs the wheel into a temporary virtual environment using bundled pip
+and no package index. It checks CPU selection, ABI 1, the seven model
+contracts and a grayscale conversion in automatic and portable modes.
+With Python's `venv` and `ensurepip` installed, the entire check can run
+offline. The verified wheel and its SHA-256 file go to `dist/` or `--out DIR`.
+
+In GitHub Actions, choose **Verify MuRuntime** and **Run workflow** to run
+the same command on one Linux or Windows x64/ARM64 runner or macOS ARM64.
+The workflow runs only on request. Saving the wheel and checksum as a
+one-day artifact is optional. The workflow does not publish packages.
+
+To run individual steps locally, use the following commands.
+
+```sh
 cargo test --workspace --locked
 python -m native.wheel dist
 python -m unittest discover -s tests -p 'test_distribution.py'

@@ -1,0 +1,51 @@
+"""Check ABI 1 from inside a fresh environment, outside the source tree."""
+
+import ctypes as ct
+from importlib.metadata import distribution
+import os
+from pathlib import Path
+import re
+import sys
+
+import muruntime
+
+
+def check(version):
+    dist = distribution("muruntime")
+    assert dist.version == version and not dist.requires
+    root = Path(muruntime.__file__).resolve().parent
+    assert root.is_relative_to(Path(sys.prefix).resolve())
+    lib = muruntime.library()
+    assert Path(lib._name).resolve().parent == root
+    assert lib.mr_abi_version() == lib.mr_v1_doc_abi() == 1
+    assert lib.mr_v1_cpu_supported() == 1
+    mode = os.environ["PYMUPDF_LAYOUT_CPU"]
+    dual = muruntime.packaged(portable=True).is_file()
+    fast = mode == "auto" and dual and muruntime.has_avx2_fma()
+    assert lib.mr_v1_cpu_profile() == int(fast)
+    assert Path(lib._name) == muruntime.packaged(portable=dual and not fast)
+
+    # Every supported plan must expose its model contract without loading weights.
+    for role, plans in (("stage1", (0, 3)), ("stage2", (1, 4)), ("table", (2,)), ("ocr", (5, 6))):
+        query = getattr(lib, f"mr_v1_{role}_abi")
+        query.argtypes = [ct.c_uint32]
+        query.restype = ct.c_char_p
+        for plan in plans:
+            assert re.fullmatch(rb"[0-9a-f]{64}", query(plan)), (role, plan)
+    for operation in ("create", "run", "lines", "result_destroy", "destroy"):
+        getattr(lib, f"muocr_v1_{operation}")
+
+    # Exercise a page kernel with BGR primaries and both luminance policies.
+    gray = lib.mr_v1_doc_gray
+    pixel = ct.POINTER(ct.c_uint8)
+    gray.argtypes = [pixel, ct.c_int32, pixel, ct.c_int32]
+    gray.restype = ct.c_int32
+    src = (ct.c_uint8 * 9)(255, 0, 0, 0, 255, 0, 0, 0, 255)
+    dst = (ct.c_uint8 * 3)()
+    for truncate, expected in enumerate(([29, 150, 76], [29, 149, 76])):
+        assert gray(src, 3, dst, truncate) == 0 and list(dst) == expected
+    print(f"{mode}: {Path(lib._name).name}, ABI 1, seven contracts and grayscale OK")
+
+
+if __name__ == "__main__":
+    check(sys.argv[1])
