@@ -1,0 +1,16 @@
+[package]
+name = "muruntime-ffi"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "muruntime"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+portable = []
+
+[dependencies]
+muruntime-core = { path = "../muruntime-core" }
+muocr = { path = "../muocr" }

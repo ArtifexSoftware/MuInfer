@@ -1,0 +1,12 @@
+[workspace]
+members = ["crates/muruntime-core", "crates/muruntime-ffi", "crates/muocr"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+publish = false
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
