@@ -1,1 +1,1 @@
-"""Build the standalone MuRuntime wheel."""
+"""Build the standalone MuInfer wheel."""

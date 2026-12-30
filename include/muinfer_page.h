@@ -1,7 +1,7 @@
-#ifndef MURUNTIME_PAGE_H
-#define MURUNTIME_PAGE_H
+#ifndef MUINFER_PAGE_H
+#define MUINFER_PAGE_H
 
-#include "muruntime.h"
+#include "muinfer.h"
 
 #ifdef __cplusplus
 extern "C" {

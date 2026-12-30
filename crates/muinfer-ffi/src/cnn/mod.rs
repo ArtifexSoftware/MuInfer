@@ -216,7 +216,7 @@ impl Network {
             let id = i + 1;
             let shape = step.shape(maps[step.src[0]].shape);
             let size = batch * shape.h * shape.w * shape.c;
-            if size > muruntime_core::MAX_ELEMENTS {
+            if size > muinfer_core::MAX_ELEMENTS {
                 return Err(Error::Kernel);
             }
             let reusable = maps

@@ -1,4 +1,4 @@
-"""Build MuRuntime and exercise the installed wheel with no model dependencies."""
+"""Build MuInfer and exercise the installed wheel with no model dependencies."""
 
 import argparse
 from hashlib import sha256
@@ -23,7 +23,7 @@ def verify(out):
         os.environ["MACOSX_DEPLOYMENT_TARGET"] = "11.0"
         os.environ["_PYTHON_HOST_PLATFORM"] = "macosx-11.0-arm64"
     env = os.environ.copy()
-    for key in ("MURUNTIME_LIBRARY", "PYTHONPATH", "PYMUPDF_LAYOUT_CPU"):
+    for key in ("MUINFER_LIBRARY", "PYTHONPATH", "PYMUPDF_LAYOUT_CPU"):
         env.pop(key, None)
     subprocess.run(
         [sys.executable, "-m", "unittest", "discover", "-s", "tests"],

@@ -1,6 +1,6 @@
 #ifndef MUOCR_H
 #define MUOCR_H
-#include "muruntime.h"
+#include "muinfer.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -23,7 +23,7 @@ typedef struct muocr_line {
     double det_score, rec_score;
 } muocr_line;
 
-/* All calls use MuRuntime v1 statuses. Borrow a verified MR_OCR_DET and
+/* All calls use MuInfer v1 statuses. Borrow a verified MR_OCR_DET and
  * MR_OCR_REC pair from the same deployment. Retain the sessions and weights
  * until destroy. The UTF-8 character metadata is copied on success. */
 int32_t muocr_v1_create(const mr_session *det, const mr_session *rec,

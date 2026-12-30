@@ -10,11 +10,11 @@ from native import wheel
 class Distribution(unittest.TestCase):
     def test_targets(self):
         for tag, name, dual in (
-            ("win_amd64", "muruntime.dll", True),
-            ("win_arm64", "muruntime.dll", False),
-            ("manylinux_2_28_x86_64", "libmuruntime.so", True),
-            ("linux_aarch64", "libmuruntime.so", False),
-            ("macosx_11_0_arm64", "libmuruntime.dylib", False),
+            ("win_amd64", "muinfer.dll", True),
+            ("win_arm64", "muinfer.dll", False),
+            ("manylinux_2_28_x86_64", "libmuinfer.so", True),
+            ("linux_aarch64", "libmuinfer.so", False),
+            ("macosx_11_0_arm64", "libmuinfer.dylib", False),
         ):
             with self.subTest(tag=tag):
                 self.assertEqual(wheel.rust_target(tag), (name, dual))
@@ -34,8 +34,8 @@ class Distribution(unittest.TestCase):
             with ZipFile(path) as z:
                 payload = {n for n in z.namelist() if ".dist-info/" not in n}
                 self.assertEqual(payload, {
-                    "muruntime/__init__.py", "muruntime/muruntime.dll",
-                    "muruntime/muruntime_portable.dll",
+                    "muinfer/__init__.py", "muinfer/muinfer.dll",
+                    "muinfer/muinfer_portable.dll",
                 })
 
 

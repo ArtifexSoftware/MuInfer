@@ -7,13 +7,13 @@ name = "muocr"
 version = "0.1.0"
 
 [[package]]
-name = "muruntime-core"
+name = "muinfer-core"
 version = "0.1.0"
 
 [[package]]
-name = "muruntime-ffi"
+name = "muinfer-ffi"
 version = "0.1.0"
 dependencies = [
  "muocr",
- "muruntime-core",
+ "muinfer-core",
 ]

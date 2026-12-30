@@ -33,10 +33,10 @@ mod workers;
 
 use kernels::Kernel;
 use library::Library;
-use muruntime_core::{elements, MAX_RANK};
+use muinfer_core::{elements, MAX_RANK};
 
 fn cpu_supported() -> bool {
-    !cfg!(mr_avx2) || muruntime_core::cpu_supported()
+    !cfg!(mr_avx2) || muinfer_core::cpu_supported()
 }
 
 /// 0 = portable FP32, 1 = AVX2 with FMA. Safe to query before creating a session.
@@ -230,7 +230,7 @@ pub unsafe extern "C" fn mr_v1_session_create(
         if abi.to_bytes().len() != 64 || !abi.to_bytes().iter().all(u8::is_ascii_hexdigit) {
             return Err(Error::Model);
         }
-        if !cpu_supported() || (!engine.is_null() && !muruntime_core::cpu_supported()) {
+        if !cpu_supported() || (!engine.is_null() && !muinfer_core::cpu_supported()) {
             return Err(Error::Cpu);
         }
         let (kernel, library) = if engine.is_null() {

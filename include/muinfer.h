@@ -1,5 +1,5 @@
-#ifndef MURUNTIME_H
-#define MURUNTIME_H
+#ifndef MUINFER_H
+#define MUINFER_H
 #include <stddef.h>
 #include <stdint.h>
 
@@ -43,7 +43,7 @@ const char *mr_v1_stage2_abi(uint32_t plan);
 /* Static built-in Table contract, NULL for other plans. */
 const char *mr_v1_table_abi(uint32_t plan);
 
-/* ViGraph page operations. See muruntime_page.h. */
+/* ViGraph page operations. See muinfer_page.h. */
 uint32_t mr_v1_doc_abi(void);
 
 /* engine: NULL for built-in models, or a trusted absolute UTF-8 path to

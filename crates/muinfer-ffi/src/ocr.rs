@@ -1,4 +1,4 @@
-//! Image API using existing MuRuntime sessions. The model host owns both packs.
+//! Image API using existing MuInfer sessions. The model host owns both packs.
 mod host;
 use super::{status, valid, Error, Kernel, Plan, Result, Session, Tensor};
 use muocr::{Backend, Dictionary, Image, CLASSES};

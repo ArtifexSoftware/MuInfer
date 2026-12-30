@@ -1,11 +1,11 @@
-# MuRuntime
+# MuInfer
 
-MuRuntime runs ViGraph and [MuOCR](https://github.com/ArtifexSoftware/MuOCR)
-on the CPU. The `muruntime` wheel contains the Rust shared library, its
+MuInfer runs ViGraph and [MuOCR](https://github.com/ArtifexSoftware/MuOCR)
+on the CPU. The `muinfer` wheel contains the Rust shared library, its
 versioned C ABI and a Python loader. Applications supply the model weights.
 
 For PyMuPDF 2.4, the full wheel includes the Layout adapter and three
-ViGraph model packs. It depends on `muruntime` and `muocr`. MuOCR supplies
+ViGraph model packs. It depends on `muinfer` and `muocr`. MuOCR supplies
 the text detector and recognizer and also works independently of PyMuPDF.
 PyMuPDF Lite has neither dependency.
 
@@ -26,7 +26,7 @@ contracts and a grayscale conversion in automatic and portable modes.
 With Python's `venv` and `ensurepip` installed, the entire check can run
 offline. The verified wheel and its SHA-256 file go to `dist/` or `--out DIR`.
 
-In GitHub Actions, choose **Verify MuRuntime** and **Run workflow** to run
+In GitHub Actions, choose **Verify MuInfer** and **Run workflow** to run
 the same command on one Linux or Windows x64/ARM64 runner or macOS ARM64.
 The workflow runs only on request. Saving the wheel and checksum as a
 one-day artifact is optional. The workflow does not publish packages.
@@ -47,8 +47,13 @@ with auditwheel installed and add `--manylinux`. The default Linux wheel
 is tagged for the local platform. On x86-64 the wheel contains both
 AVX2/FMA and portable libraries. ARM64 uses a portable library. The
 loader selects the CPU profile at runtime. `PYMUPDF_LAYOUT_CPU=portable`
-forces portable kernels. See the [session ABI](include/muruntime.h),
-[page API](include/muruntime_page.h) and [image OCR API](include/muocr.h).
+forces portable kernels. See the [session ABI](include/muinfer.h),
+[page API](include/muinfer_page.h) and [image OCR API](include/muocr.h).
+
+Use `import muinfer` in Python. Native callers link against `muinfer` and
+include `muinfer.h`. The library keeps the ABI 1 `mr_*` and `muocr_v1_*`
+exports and the same model contracts. To test a local library, set
+`MUINFER_LIBRARY` to its absolute path for the selected CPU profile.
 
 ## License
 

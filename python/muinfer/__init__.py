@@ -7,8 +7,8 @@ from pathlib import Path
 import platform
 import sys
 
-LIBRARY = {"win32": "muruntime.dll", "darwin": "libmuruntime.dylib"}.get(
-    sys.platform, "libmuruntime.so"
+LIBRARY = {"win32": "muinfer.dll", "darwin": "libmuinfer.dylib"}.get(
+    sys.platform, "libmuinfer.so"
 )
 
 
@@ -17,7 +17,7 @@ def bind_sessions(lib):
     lib.mr_abi_version.argtypes = []
     lib.mr_abi_version.restype = u
     if lib.mr_abi_version() != 1:
-        raise RuntimeError("Unsupported MuRuntime ABI")
+        raise RuntimeError("Unsupported MuInfer ABI")
     lib.mr_v1_session_create.argtypes = [
         ct.c_char_p,
         u,
@@ -45,12 +45,12 @@ class Tensor(ct.Structure):
 @cache
 def _load(path, portable):
     if not path.is_absolute():
-        raise ValueError("MURUNTIME_LIBRARY must be an absolute path")
+        raise ValueError("MUINFER_LIBRARY must be an absolute path")
     dll = ct.CDLL(str(path))
     # Older libraries predate the profile query and require AVX2/FMA.
     profile = getattr(dll, "mr_v1_cpu_profile", None)
     if (profile() if profile else 1) != int(not portable):
-        raise RuntimeError(f"MuRuntime CPU profile mismatch for {path.name}")
+        raise RuntimeError(f"MuInfer CPU profile mismatch for {path.name}")
     bind_sessions(dll)
     p, s = ct.c_void_p, ct.c_size_t
     dll.mr_v1_run.argtypes = [p, ct.POINTER(Tensor), s, ct.POINTER(Tensor), s]
@@ -76,7 +76,7 @@ def has_avx2_fma():
 def packaged(portable=False):
     filename = LIBRARY
     if portable:
-        filename = filename.replace("muruntime.", "muruntime_portable.")
+        filename = filename.replace("muinfer.", "muinfer_portable.")
     return Path(__file__).resolve().parent / filename
 
 
@@ -89,7 +89,7 @@ def library():
         or not (x64 or arch in ("arm64", "aarch64"))
     ):
         raise RuntimeError(
-            "MuRuntime requires x86-64 or ARM64 on Windows, Linux or macOS"
+            "MuInfer requires x86-64 or ARM64 on Windows, Linux or macOS"
         )
     mode = os.environ.get("PYMUPDF_LAYOUT_CPU", "auto").strip().lower()
     if mode not in ("auto", "portable", "avx2"):
@@ -98,9 +98,9 @@ def library():
     if mode == "avx2" and not fast:
         raise RuntimeError("The optimized profile requires AVX2 and FMA3")
     portable = mode == "portable" or not fast
-    path = Path(os.environ.get("MURUNTIME_LIBRARY") or packaged(x64 and portable))
+    path = Path(os.environ.get("MUINFER_LIBRARY") or packaged(x64 and portable))
     if not path.is_file():
         raise RuntimeError(
-            f"Missing MuRuntime library {path} for {arch}, CPU mode {mode}"
+            f"Missing MuInfer library {path} for {arch}, CPU mode {mode}"
         )
     return _load(path, portable)

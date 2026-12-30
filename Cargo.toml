@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/muruntime-core", "crates/muruntime-ffi", "crates/muocr"]
+members = ["crates/muinfer-core", "crates/muinfer-ffi", "crates/muocr"]
 resolver = "2"
 
 [workspace.package]

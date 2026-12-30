@@ -1,4 +1,4 @@
-"""Build a shared MuRuntime wheel for the current platform with no model files."""
+"""Build a shared MuInfer wheel for the current platform with no model files."""
 
 import argparse
 from base64 import urlsafe_b64encode
@@ -46,12 +46,12 @@ def platform_tag():
 def rust_target(platform_tag):
     """Return the platform library name and whether x64 dispatch is needed."""
     if platform_tag in ("win_amd64", "win_arm64"):
-        return "muruntime.dll", platform_tag == "win_amd64"
+        return "muinfer.dll", platform_tag == "win_amd64"
     if re.fullmatch(r"(linux|manylinux_2_\d+)_(x86_64|aarch64)", platform_tag):
-        return "libmuruntime.so", platform_tag.endswith("_x86_64")
+        return "libmuinfer.so", platform_tag.endswith("_x86_64")
     if re.fullmatch(r"macosx_\d+_\d+_(arm64|x86_64)", platform_tag):
-        return "libmuruntime.dylib", platform_tag.endswith("_x86_64")
-    raise ValueError(f"Unsupported MuRuntime platform {platform_tag}")
+        return "libmuinfer.dylib", platform_tag.endswith("_x86_64")
+    raise ValueError(f"Unsupported MuInfer platform {platform_tag}")
 
 
 def prepare_runtime(work):
@@ -63,7 +63,7 @@ def prepare_runtime(work):
             "RUSTFLAGS",
             "CARGO_ENCODED_RUSTFLAGS",
             "PYTHONPATH",
-            "MURUNTIME_LIBRARY",
+            "MUINFER_LIBRARY",
             "PYMUPDF_LAYOUT_NATIVE_DIR",
             "PYMUPDF_SYSINSTALL_ROOT",
         ):
@@ -85,7 +85,7 @@ def prepare_runtime(work):
             str(target),
             *flags,
         ]
-        run("cargo", "build", "-p", "muruntime-ffi", *common)
+        run("cargo", "build", "-p", "muinfer-ffi", *common)
         run("cargo", "test", "--workspace", *common)
         key = "portable" if x64 and mode == "portable" else "default"
         outputs[key] = str(target / "release" / lib)
@@ -108,26 +108,26 @@ def runtime_wheel(libraries, out, *, manylinux=False):
     platform = platform_tag()
     library, dual = rust_target(platform)
     tag = f"py3-none-{platform}"
-    info = f"muruntime-{VERSION}.dist-info/"
+    info = f"muinfer-{VERSION}.dist-info/"
     files = {
-        "muruntime/__init__.py": ROOT / "python/muruntime/__init__.py",
-        "muruntime/" + library: Path(libraries["default"]),
+        "muinfer/__init__.py": ROOT / "python/muinfer/__init__.py",
+        "muinfer/" + library: Path(libraries["default"]),
         info + "LICENSE": ROOT / "LICENSE",
         info + "NOTICE": ROOT / "native/NOTICE",
     }
     if dual:
-        alt = library.replace("muruntime.", "muruntime_portable.")
-        files["muruntime/" + alt] = Path(libraries["portable"])
+        alt = library.replace("muinfer.", "muinfer_portable.")
+        files["muinfer/" + alt] = Path(libraries["portable"])
     items = {name: path.read_bytes() for name, path in files.items()}
     items[info + "METADATA"] = (
-        f"Metadata-Version: 2.1\nName: muruntime\nVersion: {VERSION}\n"
+        f"Metadata-Version: 2.1\nName: muinfer\nVersion: {VERSION}\n"
         "Requires-Python: >=3.10\nSummary: Shared ViGraph and OCR CPU runtime\n\n"
     ).encode()
     items[info + "WHEEL"] = (
-        f"Wheel-Version: 1.0\nGenerator: MuRuntime\nRoot-Is-Purelib: false\nTag: {tag}\n"
+        f"Wheel-Version: 1.0\nGenerator: MuInfer\nRoot-Is-Purelib: false\nTag: {tag}\n"
     ).encode()
     out.mkdir(parents=True, exist_ok=True)
-    filename = f"muruntime-{VERSION}-{tag}.whl"
+    filename = f"muinfer-{VERSION}-{tag}.whl"
     if not manylinux:
         write_wheel(out / filename, items.items(), info + "RECORD")
         return out / filename
@@ -138,7 +138,7 @@ def runtime_wheel(libraries, out, *, manylinux=False):
         raw = Path(folder) / filename
         write_wheel(raw, items.items(), info + "RECORD")
         subprocess.run(["auditwheel", "repair", "--plat", target, "-w", str(out), str(raw)], check=True)
-    result, = out.glob(f"muruntime-{VERSION}-py3-none-*{target}*.whl")
+    result, = out.glob(f"muinfer-{VERSION}-py3-none-*{target}*.whl")
     return result
 
 

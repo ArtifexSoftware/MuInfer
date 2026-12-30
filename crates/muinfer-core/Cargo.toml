@@ -1,5 +1,5 @@
 [package]
-name = "muruntime-core"
+name = "muinfer-core"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

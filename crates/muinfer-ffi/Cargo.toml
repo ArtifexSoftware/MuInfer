@@ -1,16 +1,16 @@
 [package]
-name = "muruntime-ffi"
+name = "muinfer-ffi"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
 [lib]
-name = "muruntime"
+name = "muinfer"
 crate-type = ["cdylib", "rlib"]
 
 [features]
 portable = []
 
 [dependencies]
-muruntime-core = { path = "../muruntime-core" }
+muinfer-core = { path = "../muinfer-core" }
 muocr = { path = "../muocr" }

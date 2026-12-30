@@ -7,23 +7,23 @@ from pathlib import Path
 import re
 import sys
 
-import muruntime
+import muinfer
 
 
 def check(version):
-    dist = distribution("muruntime")
+    dist = distribution("muinfer")
     assert dist.version == version and not dist.requires
-    root = Path(muruntime.__file__).resolve().parent
+    root = Path(muinfer.__file__).resolve().parent
     assert root.is_relative_to(Path(sys.prefix).resolve())
-    lib = muruntime.library()
+    lib = muinfer.library()
     assert Path(lib._name).resolve().parent == root
     assert lib.mr_abi_version() == lib.mr_v1_doc_abi() == 1
     assert lib.mr_v1_cpu_supported() == 1
     mode = os.environ["PYMUPDF_LAYOUT_CPU"]
-    dual = muruntime.packaged(portable=True).is_file()
-    fast = mode == "auto" and dual and muruntime.has_avx2_fma()
+    dual = muinfer.packaged(portable=True).is_file()
+    fast = mode == "auto" and dual and muinfer.has_avx2_fma()
     assert lib.mr_v1_cpu_profile() == int(fast)
-    assert Path(lib._name) == muruntime.packaged(portable=dual and not fast)
+    assert Path(lib._name) == muinfer.packaged(portable=dual and not fast)
 
     # Every supported plan must expose its model contract without loading weights.
     for role, plans in (("stage1", (0, 3)), ("stage2", (1, 4)), ("table", (2,)), ("ocr", (5, 6))):

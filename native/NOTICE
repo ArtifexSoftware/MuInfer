@@ -1,5 +1,5 @@
-The MuRuntime activation functions in
-crates/muruntime-ffi/src/cnn/simd/activation.rs use numerical coefficients
+The MuInfer activation functions in
+crates/muinfer-ffi/src/cnn/simd/activation.rs use numerical coefficients
 and algorithms from Microsoft ONNX Runtime MLAS.
 https://github.com/microsoft/onnxruntime/blob/main/onnxruntime/core/mlas/lib/erf.cpp
 https://github.com/microsoft/onnxruntime/blob/main/onnxruntime/core/mlas/lib/logistic.cpp
@@ -27,7 +27,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-MuRuntime uses FP32 coefficients from rust-lang/libm 0.2.15 (src/math/erff.rs)
+MuInfer uses FP32 coefficients from rust-lang/libm 0.2.15 (src/math/erff.rs)
 for the GELU error function on ARM64 and macOS.
 https://github.com/rust-lang/libm
 
