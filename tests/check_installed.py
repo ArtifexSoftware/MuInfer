@@ -12,7 +12,9 @@ import muinfer
 
 def check(version):
     dist = distribution("muinfer")
-    assert dist.version == version and not dist.requires
+    assert not dist.requires
+    if version is not None:
+        assert dist.version == version
     root = Path(muinfer.__file__).resolve().parent
     assert root.is_relative_to(Path(sys.prefix).resolve())
     lib = muinfer.library()
@@ -48,4 +50,10 @@ def check(version):
 
 
 if __name__ == "__main__":
-    check(sys.argv[1])
+    if len(sys.argv) == 2:
+        check(sys.argv[1])
+    else:
+        # cibuildwheel runs this against the installed, repaired wheel.
+        for profile in ("auto", "portable"):
+            os.environ["PYMUPDF_LAYOUT_CPU"] = profile
+            check(None)

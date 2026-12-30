@@ -1,0 +1,15 @@
+[build-system]
+requires = []
+build-backend = "native.backend"
+backend-path = ["."]
+
+[tool.cibuildwheel]
+# The ctypes loader uses no CPython ABI. Build once per native platform.
+build = "cp311-{win_amd64,win_arm64,macosx_x86_64,macosx_arm64,manylinux_x86_64,manylinux_aarch64}"
+archs = ["native"]
+test-command = 'python -I "{project}/tests/check_installed.py"'
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+before-all = "command -v cargo || dnf install -y cargo"

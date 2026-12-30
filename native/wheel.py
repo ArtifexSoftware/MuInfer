@@ -7,7 +7,9 @@ from hashlib import sha256
 from io import StringIO
 import os
 from pathlib import Path
+import platform
 import re
+import shutil
 import subprocess
 import sys
 import sysconfig
@@ -40,7 +42,15 @@ def write_wheel(target, items, record):
 
 
 def platform_tag():
-    return sysconfig.get_platform().replace("-", "_").replace(".", "_")
+    tag = sysconfig.get_platform().replace("-", "_").replace(".", "_")
+    if sys.platform == "darwin" and tag.endswith("_universal2"):
+        # Even with a universal2 Python, Cargo only produces one native slice.
+        arch = platform.machine()
+        tag = tag.removesuffix("_universal2")
+        if arch == "arm64" and int(tag.split("_")[1]) < 11:
+            tag = "macosx_11_0"
+        return f"{tag}_{arch}"
+    return tag
 
 
 def rust_target(platform_tag):
@@ -54,8 +64,13 @@ def rust_target(platform_tag):
     raise ValueError(f"Unsupported MuInfer platform {platform_tag}")
 
 
-def prepare_runtime(work):
-    """Build the CPU profiles for this platform and check their ABI."""
+def prepare_runtime(work, *, run_tests=False):
+    """Build the CPU profiles for this platform."""
+    if not shutil.which("cargo"):
+        raise RuntimeError(
+            "Building MuInfer from source requires Rust. Install Rust and check "
+            "that cargo --version works in this terminal."
+        )
     env = os.environ.copy()
     for key in list(env):
         if key.startswith(("PYMUPDF_SETUP_", "CARGO_TARGET_")) or key in (
@@ -86,9 +101,11 @@ def prepare_runtime(work):
             *flags,
         ]
         run("cargo", "build", "-p", "muinfer-ffi", *common)
-        run("cargo", "test", "--workspace", *common)
         key = "portable" if x64 and mode == "portable" else "default"
         outputs[key] = str(target / "release" / lib)
+        if not run_tests:
+            continue
+        run("cargo", "test", "--workspace", *common)
         # A short-lived process releases the DLL before Windows cleanup.
         run(
             sys.executable,
@@ -104,10 +121,17 @@ def prepare_runtime(work):
     return outputs
 
 
+def package_metadata(metadata_version="2.1"):
+    return (
+        f"Metadata-Version: {metadata_version}\nName: muinfer\nVersion: {VERSION}\n"
+        "Requires-Python: >=3.10\nSummary: Shared ViGraph and OCR CPU runtime\n\n"
+    ).encode()
+
+
 def runtime_wheel(libraries, out, *, manylinux=False):
-    platform = platform_tag()
-    library, dual = rust_target(platform)
-    tag = f"py3-none-{platform}"
+    target_tag = platform_tag()
+    library, dual = rust_target(target_tag)
+    tag = f"py3-none-{target_tag}"
     info = f"muinfer-{VERSION}.dist-info/"
     files = {
         "muinfer/__init__.py": ROOT / "python/muinfer/__init__.py",
@@ -119,10 +143,7 @@ def runtime_wheel(libraries, out, *, manylinux=False):
         alt = library.replace("muinfer.", "muinfer_portable.")
         files["muinfer/" + alt] = Path(libraries["portable"])
     items = {name: path.read_bytes() for name, path in files.items()}
-    items[info + "METADATA"] = (
-        f"Metadata-Version: 2.1\nName: muinfer\nVersion: {VERSION}\n"
-        "Requires-Python: >=3.10\nSummary: Shared ViGraph and OCR CPU runtime\n\n"
-    ).encode()
+    items[info + "METADATA"] = package_metadata()
     items[info + "WHEEL"] = (
         f"Wheel-Version: 1.0\nGenerator: MuInfer\nRoot-Is-Purelib: false\nTag: {tag}\n"
     ).encode()

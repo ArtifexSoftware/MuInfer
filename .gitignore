@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 /runs/
 /dist/
+/wheelhouse/
 /native/build/
 /target/
 *.onnx

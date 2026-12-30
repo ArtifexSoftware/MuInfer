@@ -4,7 +4,6 @@ import argparse
 from hashlib import sha256
 import os
 from pathlib import Path
-import platform
 import shutil
 import subprocess
 import sys
@@ -18,10 +17,6 @@ ROOT = Path(__file__).resolve().parent
 
 
 def verify(out):
-    if sys.platform == "darwin" and platform.machine() == "arm64":
-        # A universal2 Python can build only a single native Rust slice here.
-        os.environ["MACOSX_DEPLOYMENT_TARGET"] = "11.0"
-        os.environ["_PYTHON_HOST_PLATFORM"] = "macosx-11.0-arm64"
     env = os.environ.copy()
     for key in ("MUINFER_LIBRARY", "PYTHONPATH", "PYMUPDF_LAYOUT_CPU"):
         env.pop(key, None)
@@ -31,8 +26,7 @@ def verify(out):
     )
     with TemporaryDirectory() as folder:
         work = Path(folder)
-        # The regular builder runs the Rust tests for each packaged profile.
-        libraries = wheel.prepare_runtime(work)
+        libraries = wheel.prepare_runtime(work, run_tests=True)
         package = wheel.runtime_wheel(libraries, work)
         venv.create(work / "env", with_pip=True)
         python = work / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
