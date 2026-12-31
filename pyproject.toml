@@ -3,6 +3,9 @@ requires = []
 build-backend = "native.backend"
 backend-path = ["."]
 
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
 [tool.cibuildwheel]
 # The ctypes loader uses no CPython ABI. Build once per native platform.
 build = "cp311-{win_amd64,win_arm64,macosx_x86_64,macosx_arm64,manylinux_x86_64,manylinux_aarch64}"
