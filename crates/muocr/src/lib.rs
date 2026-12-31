@@ -6,8 +6,8 @@ mod ctc;
 mod pixels;
 mod regions;
 
-pub use ctc::ctc;
-pub use regions::{regions, Component, MAX_REGIONS};
+use ctc::ctc;
+use regions::{regions, Component};
 
 pub const CLASSES: usize = 3273;
 const MAX_PIXELS: usize = 1 << 26;
@@ -159,7 +159,7 @@ impl Dictionary {
         };
         let mut lines = Vec::new();
         let mut order = Vec::new();
-        for region in regions.into_iter().skip(1) {
+        for region in regions {
             if let Some(bounds) = region.project(image, scale) {
                 let [x, y, r, b] = bounds;
                 let width = (48 * (r - x)).div_ceil(b - y).min(1280);

@@ -51,8 +51,7 @@ unsafe fn output<'a, T>(p: *mut T, n: usize) -> Result<&'a mut [T]> {
     }
 }
 
-// Partition by query row. Each call uses the owning deployment's budget,
-// independent of other workers, the calling thread and OpenMP.
+// Partition by query row using the thread budget supplied by the caller.
 fn rows<T: Send>(
     dst: &mut [T],
     threads: i32,

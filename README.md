@@ -1,8 +1,10 @@
 # MuInfer
 
 MuInfer runs ViGraph and [MuOCR](https://github.com/ArtifexSoftware/MuOCR)
-on the CPU. The `muinfer` wheel contains the Rust shared library, its
-versioned C ABI and a Python loader. Applications supply the model weights.
+on the CPU. All inference kernels are implemented in Rust. The `muinfer`
+wheel contains the shared library, its versioned C ABI and a Python loader.
+Applications supply the model weights. No external inference engine or
+OpenMP runtime is required.
 
 For PyMuPDF 2.4, the full wheel includes the Layout adapter and three
 ViGraph model packs. It depends on `muinfer` and `muocr`. MuOCR supplies
@@ -76,8 +78,10 @@ python -m native.wheel dist
 python -m unittest discover -s tests -p 'test_distribution.py'
 ```
 
-Four optional Rust tests compare results with external C reference traces
+Four optional Rust tests compare results with recorded C reference traces
 and model packs. The test descriptions list their environment variables.
+With those inputs available, run
+`cargo test --release --workspace --locked -- --include-ignored`.
 
 For a manual manylinux build, run `python -m native.wheel dist --manylinux`
 inside the target manylinux 2.28 environment with auditwheel installed.
@@ -88,10 +92,18 @@ loader selects the CPU profile at runtime. `PYMUPDF_LAYOUT_CPU=portable`
 forces portable kernels. See the [session ABI](include/muinfer.h),
 [page API](include/muinfer_page.h) and [image OCR API](include/muocr.h).
 
-Use `import muinfer` in Python. Native callers link against `muinfer` and
-include `muinfer.h`. The library keeps the ABI 1 `mr_*` and `muocr_v1_*`
-exports and the same model contracts. To test a local library, set
-`MUINFER_LIBRARY` to its absolute path for the selected CPU profile.
+## Using the library
+
+Use `import muinfer` in Python. To test a local build, set `MUINFER_LIBRARY`
+to the absolute path of a MuInfer shared library. The loader uses that
+library for CPU detection when NumPy is absent. In automatic mode an
+explicit portable build also works on an AVX2 host.
+
+Native callers link against `muinfer` and include `muinfer.h`. ABI 1 keeps
+the `mr_*` and `muocr_v1_*` entry points and the same model contracts.
+Pass `NULL` as the first argument of `mr_v1_session_create`. This argument
+is reserved. A non-null path now returns `MR_LIBRARY` without opening it.
+For image OCR, use `muocr_v1_run` with the reader from `muocr_v1_create`.
 
 ## License
 

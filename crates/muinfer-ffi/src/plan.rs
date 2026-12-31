@@ -1,4 +1,4 @@
-//! Product-specific contracts for the seven reviewed C plans. The shared
+//! Product-specific contracts for the seven reviewed model plans. The shared
 //! tensor code has no dependency on the graph, OCR or document products.
 use crate::{Error, Result, Tensor};
 
@@ -44,8 +44,6 @@ impl Plan {
 
     pub fn check_config(self, size: usize, mode: u32) -> Result<()> {
         use Plan::*;
-        // OCR's C entry point checks its weight length at execution. Reject
-        // incompatible buffers before publishing a session as well.
         let (bytes, max_mode) = match self {
             MediumCnn | MediumGnn => (12_830_788, 1),
             Table => (12_830_788, 3),

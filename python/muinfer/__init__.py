@@ -32,7 +32,7 @@ def bind_sessions(lib):
 
 
 class Tensor(ct.Structure):
-    # The native context's private owner field is reserved in the public ABI.
+    # Reserved in ABI 1. Always initialize to NULL.
     _fields_ = [
         ("ptr", ct.POINTER(ct.c_float)),
         ("rank", ct.c_int),
@@ -43,14 +43,12 @@ class Tensor(ct.Structure):
 
 
 @cache
-def _load(path, portable):
+def _load(path):
     if not path.is_absolute():
         raise ValueError("MUINFER_LIBRARY must be an absolute path")
+    if not path.is_file():
+        raise RuntimeError(f"Missing MuInfer library {path}")
     dll = ct.CDLL(str(path))
-    # Older libraries predate the profile query and require AVX2/FMA.
-    profile = getattr(dll, "mr_v1_cpu_profile", None)
-    if (profile() if profile else 1) != int(not portable):
-        raise RuntimeError(f"MuInfer CPU profile mismatch for {path.name}")
     bind_sessions(dll)
     p, s = ct.c_void_p, ct.c_size_t
     dll.mr_v1_run.argtypes = [p, ct.POINTER(Tensor), s, ct.POINTER(Tensor), s]
@@ -58,11 +56,18 @@ def _load(path, portable):
     return dll
 
 
-def has_avx2_fma():
+def _profile(lib):
+    # ABI 1 libraries predating the profile query require AVX2/FMA.
+    query = getattr(lib, "mr_v1_cpu_profile", None)
+    return query() if query else 1
+
+
+def has_avx2_fma(probe=None):
     # Respect feature masking in hosts using NumPy. Standalone MuOCR
     # can query the Rust CPU check without installing NumPy.
     if "numpy" not in sys.modules:
-        return bool(_load(packaged(), False).mr_v1_cpu_supported())
+        lib = probe if probe is not None else _load(packaged())
+        return _profile(lib) == 1 and bool(lib.mr_v1_cpu_supported())
     import numpy as np
     from numpy.lib import NumpyVersion
 
@@ -94,13 +99,16 @@ def library():
     mode = os.environ.get("PYMUPDF_LAYOUT_CPU", "auto").strip().lower()
     if mode not in ("auto", "portable", "avx2"):
         raise ValueError("PYMUPDF_LAYOUT_CPU must be auto, portable or avx2")
-    fast = x64 and mode != "portable" and has_avx2_fma()
+    override = os.environ.get("MUINFER_LIBRARY")
+    lib = _load(Path(override)) if override else None
+    # An explicit portable build also works on AVX2 hosts in automatic mode.
+    if lib is not None and mode == "auto" and _profile(lib) == 0:
+        return lib
+    fast = x64 and mode != "portable" and has_avx2_fma(lib)
     if mode == "avx2" and not fast:
         raise RuntimeError("The optimized profile requires AVX2 and FMA3")
-    portable = mode == "portable" or not fast
-    path = Path(os.environ.get("MUINFER_LIBRARY") or packaged(x64 and portable))
-    if not path.is_file():
-        raise RuntimeError(
-            f"Missing MuInfer library {path} for {arch}, CPU mode {mode}"
-        )
-    return _load(path, portable)
+    if lib is None:
+        lib = _load(packaged(x64 and not fast))
+    if _profile(lib) != int(fast):
+        raise RuntimeError(f"MuInfer CPU profile mismatch for {lib._name}")
+    return lib

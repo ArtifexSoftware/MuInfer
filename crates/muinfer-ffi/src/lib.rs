@@ -1,4 +1,4 @@
-//! Versioned C entry points for built-in layout, OCR and external kernels.
+//! Versioned C entry points for the Rust layout and OCR kernels.
 #![deny(unsafe_op_in_unsafe_fn)]
 // Shared kernels use unsafe calls to target-feature functions on x86.
 #![cfg_attr(not(mr_avx2), allow(unused_unsafe))]
@@ -22,7 +22,6 @@ fn erf(x: f32) -> f32 {
 mod kernels;
 #[cfg(not(mr_avx2))]
 mod lanes;
-mod library;
 mod ocr;
 mod page;
 mod plan;
@@ -32,7 +31,6 @@ mod table;
 mod workers;
 
 use kernels::Kernel;
-use library::Library;
 use muinfer_core::{elements, MAX_RANK};
 
 fn cpu_supported() -> bool {
@@ -146,8 +144,6 @@ pub struct Session {
     plan: Plan,
     state: AtomicU8,
     kernel: Kernel,
-    // Fields drop in declaration order. Unload only after vg_destroy.
-    _library: Option<Library>,
 }
 
 struct RunGuard<'a>(&'a AtomicU8);
@@ -201,8 +197,7 @@ pub extern "C" fn mr_v1_table_abi(plan: u32) -> *const c_char {
 }
 
 /// # Safety
-/// Use NULL for built-in models, or a trusted, absolute UTF-8 path.
-/// Supply a NUL-terminated ABI string. The
+/// Pass NULL for the reserved engine argument and a NUL-terminated ABI string. The
 /// verified weights must remain immutable and alive until session destruction.
 /// The output slot must be writable and exclusive.
 #[no_mangle]
@@ -221,6 +216,9 @@ pub unsafe extern "C" fn mr_v1_session_create(
             return Err(Error::Argument);
         }
         unsafe { out.write(ptr::null_mut()) };
+        if !engine.is_null() {
+            return Err(Error::Library);
+        }
         if !valid(abi) || !valid(weights) || !(1..=1024).contains(&threads) {
             return Err(Error::Argument);
         }
@@ -230,25 +228,13 @@ pub unsafe extern "C" fn mr_v1_session_create(
         if abi.to_bytes().len() != 64 || !abi.to_bytes().iter().all(u8::is_ascii_hexdigit) {
             return Err(Error::Model);
         }
-        if !cpu_supported() || (!engine.is_null() && !muinfer_core::cpu_supported()) {
+        if !cpu_supported() {
             return Err(Error::Cpu);
         }
-        let (kernel, library) = if engine.is_null() {
-            (
-                Kernel::builtin(plan, abi, weights, bytes, threads as usize, mode)?,
-                None,
-            )
-        } else {
-            let library = Library::open(unsafe { CStr::from_ptr(engine) })?;
-            let kernel =
-                unsafe { Kernel::load(&library, plan, abi, weights, bytes, threads as i32, mode) }?;
-            (kernel, Some(library))
-        };
         let session = Box::new(Session {
             plan,
             state: AtomicU8::new(IDLE),
-            kernel,
-            _library: library,
+            kernel: Kernel::new(plan, abi, weights, bytes, threads as usize, mode)?,
         });
         unsafe { out.write(Box::into_raw(session)) };
         Ok(0)
@@ -278,29 +264,25 @@ pub unsafe extern "C" fn mr_v1_run(
         let inputs = unsafe { std::slice::from_raw_parts(inputs, nin) };
         let outputs = unsafe { std::slice::from_raw_parts_mut(outputs, nout) };
         s.plan.check_inputs(inputs)?;
-        match &s.kernel {
-            graph @ (Kernel::Graph(_)
-            | Kernel::Stage1(_)
-            | Kernel::Stage2(_)
-            | Kernel::Table(_)) => {
-                s.state
-                    .compare_exchange(IDLE, RUNNING, Ordering::Acquire, Ordering::Relaxed)
-                    .map_err(|_| Error::Busy)?;
-                let guard = RunGuard(&s.state);
-                let borrowed = match graph {
-                    Kernel::Graph(g) => unsafe { g.run(s.plan, inputs, outputs) }?,
-                    Kernel::Stage1(g) => unsafe { g.run(&inputs[0], outputs) }?,
-                    Kernel::Stage2(g) => unsafe { g.run(inputs, outputs) }?,
-                    Kernel::Table(g) => unsafe { g.run(inputs, outputs) }?,
-                    _ => unreachable!(),
-                };
-                if borrowed {
-                    std::mem::forget(guard);
-                    s.state.store(BORROWED, Ordering::Release);
-                    return Ok(1);
-                }
-            }
-            Kernel::Ocr(ocr) => unsafe { ocr.run(&inputs[0], &mut outputs[0])? },
+        // OCR uses only caller-owned output and can run concurrently.
+        if let Kernel::Ocr(ocr) = &s.kernel {
+            unsafe { ocr.run(&inputs[0], &mut outputs[0])? };
+            return Ok(0);
+        }
+        s.state
+            .compare_exchange(IDLE, RUNNING, Ordering::Acquire, Ordering::Relaxed)
+            .map_err(|_| Error::Busy)?;
+        let guard = RunGuard(&s.state);
+        let borrowed = match &s.kernel {
+            Kernel::Stage1(g) => unsafe { g.run(&inputs[0], outputs) }?,
+            Kernel::Stage2(g) => unsafe { g.run(inputs, outputs) }?,
+            Kernel::Table(g) => unsafe { g.run(inputs, outputs) }?,
+            Kernel::Ocr(_) => unreachable!(),
+        };
+        if borrowed {
+            std::mem::forget(guard);
+            s.state.store(BORROWED, Ordering::Release);
+            return Ok(1);
         }
         Ok(0)
     })
@@ -350,6 +332,25 @@ mod tests {
         assert_eq!(std::mem::offset_of!(Tensor, elements), 36);
         assert_eq!(mr_abi_version(), 1);
         assert_eq!(status(|| panic!("test unwind")), Error::Panic as i32);
+    }
+
+    #[test]
+    fn rejects_external_engine_without_opening_it() {
+        let mut out = ptr::dangling_mut();
+        let status = unsafe {
+            mr_v1_session_create(
+                c"unused".as_ptr(),
+                0,
+                ptr::null(),
+                ptr::null(),
+                0,
+                1,
+                0,
+                &mut out,
+            )
+        };
+        assert_eq!(status, Error::Library as i32);
+        assert!(out.is_null());
     }
 
     #[test]

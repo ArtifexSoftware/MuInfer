@@ -27,7 +27,7 @@ fn peaks<const N: usize>(rows: &[[f32; CLASSES]; N]) -> [(usize, f32); N] {
     })
 }
 
-pub fn ctc(probs: &[f32]) -> Result<Vec<(usize, f32)>, Error> {
+pub(super) fn ctc(probs: &[f32]) -> Result<Vec<(usize, f32)>, Error> {
     let (steps, rest) = probs.as_chunks::<CLASSES>();
     if !rest.is_empty() || !(1..=160).contains(&steps.len()) {
         return Err(Error::Kernel);

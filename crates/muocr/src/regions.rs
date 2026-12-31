@@ -2,11 +2,11 @@
 //! 2x2 block, then accumulate their probabilities in original raster order.
 use super::{Error, MAX_PIXELS};
 
-pub const MAX_REGIONS: usize = 1000;
+const MAX_REGIONS: usize = 1000;
 
 #[derive(Debug, PartialEq)]
-pub struct Component {
-    /// Left, top, width, height and area, matching the host's stats table.
+pub(super) struct Component {
+    /// Left, top, width, height and area.
     pub stats: [i32; 5],
     pub score: f64,
 }
@@ -133,19 +133,17 @@ impl Component {
     }
 }
 
-/// The first entry describes the background, including the empty-background
-/// sentinel used by the combined host. Its mean is always zero.
-pub fn regions([h, w]: [usize; 2], map: &[f32]) -> Result<Vec<Component>, Error> {
+/// Score only foreground components, in label order.
+pub(super) fn regions([h, w]: [usize; 2], map: &[f32]) -> Result<Vec<Component>, Error> {
     if h == 0 || w == 0 || h.saturating_mul(w) > MAX_PIXELS || map.len() != h * w {
         return Err(Error::Kernel);
     }
     let (blocks, ids, n) = label(map, h, w);
-    let mut result: Vec<_> = (0..=n).map(|_| Component::empty()).collect();
+    let mut result: Vec<_> = (0..n).map(|_| Component::empty()).collect();
     let cols = w.div_ceil(2);
     for (y, row) in map.chunks_exact(w).enumerate() {
         let pos = (y / 2) * cols;
         let shift = (y % 2) * 2;
-        let mut start = 0;
         for (x, &block) in blocks[pos..pos + cols].iter().enumerate() {
             let bits = (block >> shift) & 3;
             if bits == 0 {
@@ -153,13 +151,10 @@ pub fn regions([h, w]: [usize; 2], map: &[f32]) -> Result<Vec<Component>, Error>
             }
             let l = 2 * x + usize::from(bits == 2);
             let r = 2 * x + usize::from(bits != 1);
-            if l > start {
-                result[0].span(start, l - 1, y);
-            }
-            start = r + 1;
+            // Every occupied block has a one-based label.
             let id = ids[(block >> 4) as usize] as usize;
             if id <= n {
-                let component = &mut result[id];
+                let component = &mut result[id - 1];
                 component.span(l, r, y);
                 component.score += f64::from(row[l]);
                 if r > l {
@@ -167,19 +162,13 @@ pub fn regions([h, w]: [usize; 2], map: &[f32]) -> Result<Vec<Component>, Error>
                 }
             }
         }
-        if start < w {
-            result[0].span(start, w - 1, y);
-        }
     }
     for v in &mut result {
         let s = &mut v.stats;
-        if s[4] == 0 {
-            v.stats = [-1, i32::MAX, 0, 0, 0];
-        } else {
-            s[2] += 1 - s[0];
-            s[3] += 1 - s[1];
-            v.score /= f64::from(s[4]);
-        }
+        debug_assert!(s[4] > 0);
+        s[2] += 1 - s[0];
+        s[3] += 1 - s[1];
+        v.score /= f64::from(s[4]);
     }
     Ok(result)
 }
@@ -194,12 +183,12 @@ mod tests {
         p[12] = 1.;
         p[24] = 1.;
         let v = regions([5, 5], &p).unwrap();
-        assert_eq!(v.len(), 2);
-        assert_eq!(v[1].stats, [0, 0, 5, 5, 9]);
-        assert_eq!(v[1].score, 3. / 9.);
-        assert_eq!(v[0].stats, [0, 0, 5, 5, 16]);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].stats, [0, 0, 5, 5, 9]);
+        assert_eq!(v[0].score, 3. / 9.);
         assert!(regions([1, 2], &p).is_err());
-        assert_eq!(regions([1, 1], &[0.3]).unwrap().len(), 1);
+        assert!(regions([1, 1], &[0.3]).unwrap().is_empty());
+        assert_eq!(regions([1, 1], &[1.]).unwrap()[0].stats, [0, 0, 1, 1, 1]);
     }
     #[test]
     fn block_order_and_late_merge() {
@@ -207,10 +196,10 @@ mod tests {
         p[7] = 1.;
         p[10] = 1.;
         let v = regions([6, 10], &p).unwrap();
-        assert_eq!(v[1].stats, [0, 1, 2, 2, 4]);
-        assert_eq!(v[2].stats, [7, 0, 2, 2, 4]);
+        assert_eq!(v[0].stats, [0, 1, 2, 2, 4]);
+        assert_eq!(v[1].stats, [7, 0, 2, 2, 4]);
         p[20..28].fill(1.);
-        assert_eq!(regions([6, 10], &p).unwrap().len(), 2);
+        assert_eq!(regions([6, 10], &p).unwrap().len(), 1);
     }
     #[test]
     fn candidate_limit() {
@@ -221,7 +210,7 @@ mod tests {
             }
         }
         let v = regions([100, 100], &p).unwrap();
-        assert_eq!(v.len(), 1001);
-        assert_eq!(v[1000].stats, [39, 87, 2, 2, 4]);
+        assert_eq!(v.len(), 1000);
+        assert_eq!(v[999].stats, [39, 87, 2, 2, 4]);
     }
 }

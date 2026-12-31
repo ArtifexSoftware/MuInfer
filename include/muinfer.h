@@ -46,9 +46,9 @@ const char *mr_v1_table_abi(uint32_t plan);
 /* ViGraph page operations. See muinfer_page.h. */
 uint32_t mr_v1_doc_abi(void);
 
-/* engine: NULL for built-in models, or a trusted absolute UTF-8 path to
- * the matching C library for external kernels (including legacy OCR).
- * plan_abi: 64 hex digits from the approved pack contract. Both NUL terminated.
+/* engine: reserved for ABI 1. Pass NULL. A non-NULL value returns MR_LIBRARY
+ * without loading an external library.
+ * plan_abi: 64 hex digits from the approved pack contract, NUL terminated.
  * The host verifies pack identity and owns immutable, aligned weights until
  * session destruction. Use 1..1024 threads. Modes: CNN/GNN 0 reference or
  * 1 optimized, table 0 original/1 fused/2 Winograd/3 stream, OCR 0. */

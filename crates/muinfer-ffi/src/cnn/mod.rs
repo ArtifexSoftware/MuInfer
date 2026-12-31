@@ -139,7 +139,7 @@ struct Layer<'a> {
 }
 
 pub(super) struct Network {
-    rec: bool,
+    pub(super) rec: bool,
     workers: Workers,
 }
 

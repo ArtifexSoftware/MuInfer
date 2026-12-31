@@ -51,7 +51,7 @@ impl Image<'_> {
 
     /// Write a planar BGR tensor. Detection replicates the nearest edge.
     /// Recognition pads the remainder of the batch width with zero.
-    pub fn pixels(
+    pub(super) fn pixels(
         self,
         [h, w]: [usize; 2],
         [rows, cols]: [usize; 2],

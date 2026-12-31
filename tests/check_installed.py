@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import sys
+from unittest.mock import patch
 
 import muinfer
 
@@ -26,6 +27,19 @@ def check(version):
     fast = mode == "auto" and dual and muinfer.has_avx2_fma()
     assert lib.mr_v1_cpu_profile() == int(fast)
     assert Path(lib._name) == muinfer.packaged(portable=dual and not fast)
+
+    # Standalone MuOCR has no NumPy. Even the CPU probe must respect an
+    # explicit library when the bundled libraries are unavailable.
+    with patch.dict(os.environ, MUINFER_LIBRARY=lib._name):
+        with patch.object(muinfer, "packaged", side_effect=AssertionError):
+            assert muinfer.library() is lib
+            os.environ["PYMUPDF_LAYOUT_CPU"] = "portable" if fast else "avx2"
+            try:
+                muinfer.library()
+            except RuntimeError as exc:
+                assert "profile mismatch" in str(exc) or "requires AVX2" in str(exc)
+            else:
+                raise AssertionError("An incompatible CPU override was accepted")
 
     # Every supported plan must expose its model contract without loading weights.
     for role, plans in (("stage1", (0, 3)), ("stage2", (1, 4)), ("table", (2,)), ("ocr", (5, 6))):
